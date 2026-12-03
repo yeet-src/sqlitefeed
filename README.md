@@ -119,6 +119,23 @@ No. There's no retention, no query language, no alerting, and no fleet view; sql
 **When should I use this instead of `strace`, an ORM's echo flag, or SQLite's own `sqlite3_trace_v2`?**
 Reach for sqlitefeed when you want the SQL and its parameters from processes you didn't instrument, especially several at once. Reach for an ORM echo flag when you're in dev on one app and just want its queries in your own logs. Reach for `sqlite3_trace_v2` when you're building the app and want structured tracing shipped as a feature. `strace` sees `pread64` on a database file, which tells you SQLite did I/O but never what statement caused it. For traffic to a *networked* database, sqlitefeed is the wrong shape entirely; the wire is where you'd look, and [`redissnoop`](https://github.com/yeet-src/redissnoop) is the sibling for Redis.
 
+## JSON output (headless)
+
+Pipe the feed into anything: when no terminal is allocated (output piped, or
+forced with `yeet run -T`), sqlitefeed emits **one JSON object per completed
+execution** on stdout instead of rendering the dashboard — the same
+correlated records the TUI shows (SQL + bound values + rows + latency + rc),
+machine-readable. Status lines go to stderr.
+
+```sh
+yeet run -T . | jq 'select(.rc != 101)'          # only the non-DONE outcomes
+yeet run -T . | your-checker --stdin              # e.g. semantic linting of live SQL
+```
+
+```json
+{"process":"python3","pid":34412,"tid":34412,"sql":"INSERT OR IGNORE INTO users (username, email, age, score) VALUES (?, ?, ?, ?)","params":[{"idx":1,"type":"text","value":"alice5866"},{"idx":2,"type":"text","value":"alice5866@example.com"},{"idx":3,"type":"int","value":"27"},{"idx":4,"type":"real","value":"?real"}],"rows":0,"steps":1,"rc":101,"total_ns":3100000,"max_ns":3100000}
+```
+
 ## What you're looking at
 
 ```
